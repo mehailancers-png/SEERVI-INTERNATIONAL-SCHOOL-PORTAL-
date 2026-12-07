@@ -88,20 +88,84 @@ document.addEventListener('DOMContentLoaded', function () {
     ----------------------------------------------------- */
     var linkQuery = query(collection(db, 'linkRequests'), where('parentUid', '==', user.uid));
     var linkedStudentUid = null;
+    var acceptedLinks = []; // all accepted children
+    var childSelector = document.getElementById('childSelector');
+    var childSelectorCard = document.getElementById('childSelectorCard');
+    var childProfileCard = document.getElementById('childProfileCard');
+    var childProfileContent = document.getElementById('childProfileContent');
+
+    function setLinkedCardsVisible(visible) {
+      var ids = [
+        ['linkedResultsCard', 'unlinkedResultsCard'],
+        ['linkedAttendanceCard', 'unlinkedAttendanceCard'],
+        ['linkedHomeworkCard', 'unlinkedHomeworkCard'],
+        ['linkedDocumentsCard', 'unlinkedDocumentsCard']
+      ];
+      ids.forEach(function (pair) {
+        var linked = document.getElementById(pair[0]);
+        var unlinked = document.getElementById(pair[1]);
+        if (linked) linked.hidden = !visible;
+        if (unlinked) unlinked.hidden = visible;
+      });
+      if (childProfileCard) childProfileCard.style.display = visible ? 'block' : 'none';
+    }
+
+    async function renderChildProfile(studentUid) {
+      if (!childProfileContent) return;
+      childProfileContent.innerHTML = '<p>Loading child profile...</p>';
+      try {
+        var snap = await getDoc(doc(db, 'users', studentUid));
+        if (!snap.exists()) {
+          childProfileContent.innerHTML = '<p>Child profile not found.</p>';
+          return;
+        }
+        var s = snap.data();
+        var photoHtml = s.photoURL
+          ? '<img src="' + s.photoURL + '" alt="Photo" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid var(--color-border);">'
+          : '<div style="width:80px;height:80px;border-radius:50%;background:var(--color-border);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;">' + (s.name || 'S').charAt(0).toUpperCase() + '</div>';
+
+        childProfileContent.innerHTML =
+          '<div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap;">' +
+            photoHtml +
+            '<div>' +
+              '<h2 style="margin:0 0 6px;">' + escapeHtml(s.name || 'Student') + '</h2>' +
+              '<p style="margin:0 0 4px; color:var(--color-text-muted);">SIS ID: <strong>' + escapeHtml(s.studentId || '—') + '</strong></p>' +
+              '<p style="margin:0; font-size:14px;">' +
+                '<strong>Class:</strong> ' + escapeHtml(s.class || '—') +
+                ' &nbsp;|&nbsp; <strong>Section:</strong> ' + escapeHtml(s.section || '—') +
+                ' &nbsp;|&nbsp; <strong>Roll:</strong> ' + escapeHtml(s.rollNumber || '—') +
+              '</p>' +
+            '</div>' +
+          '</div>';
+      } catch (err) {
+        childProfileContent.innerHTML = '<p style="color:var(--color-red);">Could not load profile.</p>';
+      }
+    }
+
+    function activateChild(link) {
+      linkedStudentUid = link.studentUid;
+      setLinkedCardsVisible(true);
+      renderChildProfile(link.studentUid);
+      watchLinkedResults(link.studentUid);
+      watchLinkedAttendance(link.studentUid);
+      watchLinkedHomework(link.studentClass);
+      watchLinkedDocuments(link.studentUid);
+    }
 
     onSnapshot(linkQuery, function (snapshot) {
       var statusList = document.getElementById('linkStatusList');
       if (snapshot.empty) {
         statusList.innerHTML = '<p class="list-empty-state">No link requests yet.</p>';
-        document.getElementById('linkedResultsCard').hidden = true;
-        document.getElementById('unlinkedResultsCard').hidden = false;
+        setLinkedCardsVisible(false);
+        if (childSelectorCard) childSelectorCard.style.display = 'none';
         return;
       }
 
-      var acceptedLink = null;
+      acceptedLinks = [];
       statusList.innerHTML = snapshot.docs.map(function (docSnap) {
         var r = docSnap.data();
-        if (r.status === 'accepted') acceptedLink = r;
+        r._id = docSnap.id;
+        if (r.status === 'accepted') acceptedLinks.push(r);
         var badgeClass = r.status === 'accepted' ? 'green' : r.status === 'rejected' ? 'red' : 'gold';
         return (
           '<div class="notice-item">' +
@@ -112,30 +176,33 @@ document.addEventListener('DOMContentLoaded', function () {
         );
       }).join('');
 
-      if (acceptedLink) {
-        linkedStudentUid = acceptedLink.studentUid;
-        document.getElementById('linkedResultsCard').hidden = false;
-        document.getElementById('unlinkedResultsCard').hidden = true;
-        document.getElementById('linkedAttendanceCard').hidden = false;
-        document.getElementById('unlinkedAttendanceCard').hidden = true;
-        document.getElementById('linkedHomeworkCard').hidden = false;
-        document.getElementById('unlinkedHomeworkCard').hidden = true;
-        document.getElementById('linkedDocumentsCard').hidden = false;
-        document.getElementById('unlinkedDocumentsCard').hidden = true;
-        watchLinkedResults(linkedStudentUid);
-        watchLinkedAttendance(linkedStudentUid);
-        watchLinkedHomework(acceptedLink.studentClass);
-        watchLinkedDocuments(linkedStudentUid);
-      } else {
-        document.getElementById('linkedResultsCard').hidden = true;
-        document.getElementById('unlinkedResultsCard').hidden = false;
-        document.getElementById('linkedAttendanceCard').hidden = true;
-        document.getElementById('unlinkedAttendanceCard').hidden = false;
-        document.getElementById('linkedHomeworkCard').hidden = true;
-        document.getElementById('unlinkedHomeworkCard').hidden = false;
-        document.getElementById('linkedDocumentsCard').hidden = true;
-        document.getElementById('unlinkedDocumentsCard').hidden = false;
+      if (acceptedLinks.length === 0) {
+        setLinkedCardsVisible(false);
+        if (childSelectorCard) childSelectorCard.style.display = 'none';
+        return;
       }
+
+      // Multi-child selector
+      if (acceptedLinks.length > 1 && childSelectorCard && childSelector) {
+        childSelectorCard.style.display = 'block';
+        childSelector.innerHTML = acceptedLinks.map(function (l, i) {
+          return '<option value="' + i + '">' + escapeHtml(l.studentName || 'Child') + ' (' + escapeHtml(l.studentId || '') + ')</option>';
+        }).join('');
+        childSelector.onchange = function () {
+          activateChild(acceptedLinks[Number(childSelector.value)]);
+        };
+      } else if (childSelectorCard) {
+        childSelectorCard.style.display = 'none';
+      }
+
+      // Activate first (or previously selected)
+      var idx = 0;
+      if (linkedStudentUid) {
+        var found = acceptedLinks.findIndex(function (l) { return l.studentUid === linkedStudentUid; });
+        if (found >= 0) idx = found;
+      }
+      if (childSelector) childSelector.value = String(idx);
+      activateChild(acceptedLinks[idx]);
     }, function (err) { console.error('Link status listener error:', err); });
 
     function watchLinkedResults(studentUid) {
