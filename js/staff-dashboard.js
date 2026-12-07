@@ -177,6 +177,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var actionButtons = '';
         if (status !== 'deleted') {
           actionButtons +=
+            '<button class="btn btn-ghost btn-sm view-profile-btn" data-uid="' + s.uid + '">Profile</button>' +
             '<button class="btn btn-ghost btn-sm view-docs-btn" data-uid="' + s.uid + '" data-name="' + escapeHtml(s.name || '') + '">Docs</button>' +
             '<button class="btn btn-ghost btn-sm notify-student-btn" data-uid="' + s.uid + '" data-name="' + escapeHtml(s.name || '') + '">Notify</button>' +
             '<button class="btn btn-ghost btn-sm toggle-status-btn" data-uid="' + s.uid + '" data-status="' + status + '">' +
@@ -255,6 +256,163 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         });
       });
+
+      // View Profile
+      studentsTableBody.querySelectorAll('.view-profile-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          openStudentProfile(btn.getAttribute('data-uid'));
+        });
+      });
+    }
+
+
+    /* =====================================================
+       COMPLETE STUDENT PROFILE (Teacher view)
+    ===================================================== */
+    var studentProfileModal = document.getElementById('studentProfileModal');
+    var studentProfileContent = document.getElementById('studentProfileContent');
+    var closeStudentProfileModal = document.getElementById('closeStudentProfileModal');
+
+    if (closeStudentProfileModal) {
+      closeStudentProfileModal.addEventListener('click', function () {
+        studentProfileModal.style.display = 'none';
+      });
+    }
+    if (studentProfileModal) {
+      studentProfileModal.addEventListener('click', function (e) {
+        if (e.target === studentProfileModal) studentProfileModal.style.display = 'none';
+      });
+    }
+
+    async function openStudentProfile(uid) {
+      if (!studentProfileModal || !studentProfileContent) return;
+      studentProfileModal.style.display = 'flex';
+      studentProfileContent.innerHTML = '<p style="text-align:center; padding:30px;">Loading profile...</p>';
+
+      try {
+        var userSnap = await getDoc(doc(db, 'users', uid));
+        if (!userSnap.exists()) {
+          studentProfileContent.innerHTML = '<p>Student not found.</p>';
+          return;
+        }
+        var s = userSnap.data();
+        s.uid = uid;
+
+        // Load recent daily attendance
+        var attendanceRows = '';
+        try {
+          var attQ = query(collection(db, 'dailyAttendance'), orderBy('date', 'desc'));
+          var attSnap = await getDocs(attQ);
+          var attList = [];
+          attSnap.forEach(function (d) {
+            var data = d.data();
+            var found = (data.students || []).find(function (st) { return st.studentUid === uid; });
+            if (found) attList.push({ date: data.date, status: found.status });
+          });
+          attList = attList.slice(0, 10);
+          if (attList.length === 0) {
+            attendanceRows = '<tr><td colspan="2">No daily attendance yet.</td></tr>';
+          } else {
+            attendanceRows = attList.map(function (r) {
+              var badge = r.status === 'present' ? '<span class="status-badge green">Present</span>'
+                : r.status === 'absent' ? '<span class="status-badge red">Absent</span>'
+                : '<span class="status-badge gold">Leave</span>';
+              return '<tr><td>' + escapeHtml(r.date) + '</td><td>' + badge + '</td></tr>';
+            }).join('');
+          }
+        } catch (e) {
+          attendanceRows = '<tr><td colspan="2">Could not load attendance.</td></tr>';
+        }
+
+        // Load published exam results
+        var examHtml = '';
+        try {
+          var examQ = query(collection(db, 'examResults'), where('studentUid', '==', uid), where('status', '==', 'published'));
+          var examSnap = await getDocs(examQ);
+          if (examSnap.empty) {
+            examHtml = '<p style="color:var(--color-text-muted);">No published exam results.</p>';
+          } else {
+            examHtml = '';
+            examSnap.forEach(function (d) {
+              var ex = d.data();
+              examHtml += '<div style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--color-border);">' +
+                '<strong>' + escapeHtml(ex.examName || 'Exam') + '</strong> ' +
+                '<span style="font-size:13px; color:var(--color-text-muted);">(' + escapeHtml(ex.cycle || '') + ' · ' + escapeHtml(ex.session || '') + ')</span><br>' +
+                'Total: <strong>' + (ex.total || 0) + '/' + (ex.maxTotal || 0) + '</strong> · ' +
+                '<strong>' + (ex.percentage || 0) + '%</strong> · Grade: <strong>' + escapeHtml(ex.overallGrade || '') + '</strong>' +
+                '</div>';
+            });
+          }
+        } catch (e) {
+          examHtml = '<p>Could not load exam results.</p>';
+        }
+
+        // Documents count
+        var docsHtml = '';
+        try {
+          var docsQ = query(collection(db, 'documents'), where('studentUid', '==', uid));
+          var docsSnap = await getDocs(docsQ);
+          docsHtml = '<p>' + docsSnap.size + ' document(s) uploaded.</p>';
+        } catch (e) {
+          docsHtml = '<p>—</p>';
+        }
+
+        var photoHtml = s.photoURL
+          ? '<img src="' + s.photoURL + '" alt="Photo" style="width:90px; height:90px; border-radius:50%; object-fit:cover; border:3px solid var(--color-border);">'
+          : '<div style="width:90px; height:90px; border-radius:50%; background:var(--color-border); display:flex; align-items:center; justify-content:center; font-size:32px; font-weight:700;">' + (s.name || 'S').charAt(0).toUpperCase() + '</div>';
+
+        var status = s.isDeleted === true ? 'Deleted' : (s.status || 'active');
+        var statusBadge = status === 'active' ? '<span class="status-badge green">Active</span>'
+          : status === 'inactive' ? '<span class="status-badge gold">Inactive</span>'
+          : '<span class="status-badge red">Deleted</span>';
+
+        studentProfileContent.innerHTML =
+          '<div style="display:flex; gap:20px; align-items:flex-start; margin-bottom:24px; flex-wrap:wrap;">' +
+            photoHtml +
+            '<div>' +
+              '<h2 style="margin:0 0 6px;">' + escapeHtml(s.name || 'Student') + '</h2>' +
+              '<p style="margin:0 0 4px; color:var(--color-text-muted);">SIS ID: <strong>' + escapeHtml(s.studentId || '—') + '</strong></p>' +
+              '<p style="margin:0 0 4px;">' + statusBadge + '</p>' +
+              '<p style="margin:0; font-size:14px;">' + escapeHtml(s.email || '') + '</p>' +
+            '</div>' +
+          '</div>' +
+
+          '<div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:24px;">' +
+            '<div class="dashboard-card" style="margin:0; padding:14px;">' +
+              '<h4 style="margin:0 0 10px;">Academic Info</h4>' +
+              '<p style="margin:4px 0;"><strong>Class:</strong> ' + escapeHtml(s.class || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>Section:</strong> ' + escapeHtml(s.section || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>Roll No:</strong> ' + escapeHtml(s.rollNumber || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>Session:</strong> ' + escapeHtml(s.academicSession || '2026-27') + '</p>' +
+            '</div>' +
+            '<div class="dashboard-card" style="margin:0; padding:14px;">' +
+              '<h4 style="margin:0 0 10px;">Personal / Parent</h4>' +
+              '<p style="margin:4px 0;"><strong>Gender:</strong> ' + escapeHtml(s.gender || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>DOB:</strong> ' + escapeHtml(s.dateOfBirth || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>Phone:</strong> ' + escapeHtml(s.phone || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>Parent:</strong> ' + escapeHtml(s.parentName || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>Parent Phone:</strong> ' + escapeHtml(s.parentPhone || '—') + '</p>' +
+              '<p style="margin:4px 0;"><strong>Relation:</strong> ' + escapeHtml(s.parentRelation || '—') + '</p>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="dashboard-card" style="margin-bottom:16px; padding:14px;">' +
+            '<h4 style="margin:0 0 10px;">Recent Daily Attendance</h4>' +
+            '<div class="data-table-wrapper"><table class="data-table"><thead><tr><th>Date</th><th>Status</th></tr></thead><tbody>' + attendanceRows + '</tbody></table></div>' +
+          '</div>' +
+
+          '<div class="dashboard-card" style="margin-bottom:16px; padding:14px;">' +
+            '<h4 style="margin:0 0 10px;">Published Exam Results</h4>' + examHtml +
+          '</div>' +
+
+          '<div class="dashboard-card" style="padding:14px;">' +
+            '<h4 style="margin:0 0 10px;">Documents</h4>' + docsHtml +
+          '</div>';
+
+      } catch (err) {
+        console.error(err);
+        studentProfileContent.innerHTML = '<p style="color:var(--color-red);">Error loading profile: ' + escapeHtml(err.message) + '</p>';
+      }
     }
 
     function updateScopedStats() {
