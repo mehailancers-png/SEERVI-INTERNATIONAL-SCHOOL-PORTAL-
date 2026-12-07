@@ -78,8 +78,21 @@
       <section class="dashboard-panel active" data-panel="child">
         <div class="dashboard-header">
           <div>
-            <h1>Child Details</h1>
-            <p>Link your account to your child's so you can see their real results and documents.</p>
+            <h1>Child Academic Portal</h1>
+            <p>View your linked child's profile, results, attendance and more.</p>
+          </div>
+        </div>
+
+        <!-- Child selector (shown when multiple children linked) -->
+        <div class="dashboard-card" id="childSelectorCard" style="display:none; margin-bottom:20px;">
+          <label for="childSelector" style="font-weight:600;">Select Child</label>
+          <select id="childSelector" style="margin-top:8px; max-width:320px;"></select>
+        </div>
+
+        <!-- Linked child profile card -->
+        <div class="dashboard-card" id="childProfileCard" style="display:none; margin-bottom:20px;">
+          <div id="childProfileContent">
+            <p>Loading child profile...</p>
           </div>
         </div>
 
