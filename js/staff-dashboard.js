@@ -435,102 +435,287 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     /* =====================================================
-       UPLOAD RESULTS
+       EXAMS & RESULTS (Structured)
     ===================================================== */
-    var RESULT_SUBJECTS = ['English', 'Hindi', 'Mathematics', 'Science', 'Social Science'];
-    var resultStudentSelect = document.getElementById('resultStudentSelect');
-    var resultMarksTableBody = document.getElementById('resultMarksTableBody');
-    var resultUploadForm = document.getElementById('resultUploadForm');
-    var resultUploadSubmitBtn = document.getElementById('resultUploadSubmitBtn');
+    var examSession = document.getElementById('examSession');
+    var examCycle = document.getElementById('examCycle');
+    var examName = document.getElementById('examName');
+    var examClass = document.getElementById('examClass');
+    var examSection = document.getElementById('examSection');
+    var examSubjectsList = document.getElementById('examSubjectsList');
+    var examAddSubjectBtn = document.getElementById('examAddSubjectBtn');
+    var examLoadStudentsBtn = document.getElementById('examLoadStudentsBtn');
+    var examMarksCard = document.getElementById('examMarksCard');
+    var examMarksTableHead = document.getElementById('examMarksTableHead');
+    var examMarksTableBody = document.getElementById('examMarksTableBody');
+    var examStudentCountLabel = document.getElementById('examStudentCountLabel');
+    var examSaveDraftBtn = document.getElementById('examSaveDraftBtn');
+    var examPublishBtn = document.getElementById('examPublishBtn');
+    var examSaveMsg = document.getElementById('examSaveMsg');
 
-    function renderMarksRows(existingSubjects) {
-      resultMarksTableBody.innerHTML = RESULT_SUBJECTS.map(function (name, i) {
-        var existing = existingSubjects && existingSubjects.find(function (s) { return s.name === name; });
-        var marks = existing ? existing.marks : 0;
-        var max = existing ? existing.max : 100;
+    var currentExamSubjects = [
+      { name: 'English', max: 100 },
+      { name: 'Hindi', max: 100 },
+      { name: 'Mathematics', max: 100 },
+      { name: 'Science', max: 100 },
+      { name: 'Social Science', max: 100 }
+    ];
+    var currentExamStudents = []; // {uid, studentId, name, rollNumber, marks: {subjectName: number}}
+
+    function renderSubjectInputs() {
+      if (!examSubjectsList) return;
+      examSubjectsList.innerHTML = currentExamSubjects.map(function (sub, idx) {
         return (
-          '<tr>' +
-            '<td>' + name + '</td>' +
-            '<td><input type="number" min="0" class="result-marks-input" data-subject="' + name + '" value="' + marks + '" style="width:90px; padding:6px 10px; border:2px solid var(--color-border); border-radius:6px;"></td>' +
-            '<td><input type="number" min="1" class="result-max-input" data-subject="' + name + '" value="' + max + '" style="width:90px; padding:6px 10px; border:2px solid var(--color-border); border-radius:6px;"></td>' +
-          '</tr>'
+          '<div style="display:flex; gap:10px; margin-bottom:8px; align-items:center;">' +
+            '<input type="text" class="exam-sub-name" data-idx="' + idx + '" value="' + escapeHtml(sub.name) + '" placeholder="Subject name" style="flex:1; padding:6px 10px; border:2px solid var(--color-border); border-radius:6px;">' +
+            '<input type="number" class="exam-sub-max" data-idx="' + idx + '" value="' + sub.max + '" min="1" placeholder="Max" style="width:90px; padding:6px 10px; border:2px solid var(--color-border); border-radius:6px;">' +
+            '<button type="button" class="btn btn-ghost btn-sm exam-sub-remove" data-idx="' + idx + '">✕</button>' +
+          '</div>'
         );
       }).join('');
-    }
-    renderMarksRows(null);
 
-    function populateStudentSelect() {
-      var currentVal = resultStudentSelect.value;
-      resultStudentSelect.innerHTML = '<option value="" disabled' + (currentVal ? '' : ' selected') + '>Choose a student...</option>' +
-        allStudents.map(function (s) {
-          return '<option value="' + s.uid + '"' + (s.uid === currentVal ? ' selected' : '') + '>' +
-            escapeHtml(s.name || 'Unnamed') + ' (' + escapeHtml(s.studentId || 'no ID') + (s.rollNumber ? ', Roll ' + escapeHtml(s.rollNumber) : '') + ')</option>';
-        }).join('');
-    }
-
-    resultStudentSelect.addEventListener('change', async function () {
-      var uid = resultStudentSelect.value;
-      if (!uid) return;
-      try {
-        var snap = await getDoc(doc(db, 'results', uid));
-        renderMarksRows(snap.exists() ? snap.data().subjects : null);
-      } catch (err) {
-        console.error(err);
-        renderMarksRows(null);
-      }
-    });
-
-    resultUploadForm.addEventListener('submit', async function (e) {
-      e.preventDefault();
-      var uid = resultStudentSelect.value;
-      if (!uid) { alert('Please select a student.'); return; }
-
-      var student = allStudents.find(function (s) { return s.uid === uid; });
-      var subjects = RESULT_SUBJECTS.map(function (name) {
-        var marksInput = resultMarksTableBody.querySelector('.result-marks-input[data-subject="' + name + '"]');
-        var maxInput = resultMarksTableBody.querySelector('.result-max-input[data-subject="' + name + '"]');
-        return { name: name, marks: Number(marksInput.value) || 0, max: Number(maxInput.value) || 100 };
+      examSubjectsList.querySelectorAll('.exam-sub-name').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          currentExamSubjects[parseInt(inp.getAttribute('data-idx'), 10)].name = inp.value.trim();
+        });
       });
+      examSubjectsList.querySelectorAll('.exam-sub-max').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          currentExamSubjects[parseInt(inp.getAttribute('data-idx'), 10)].max = Number(inp.value) || 100;
+        });
+      });
+      examSubjectsList.querySelectorAll('.exam-sub-remove').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var idx = parseInt(btn.getAttribute('data-idx'), 10);
+          currentExamSubjects.splice(idx, 1);
+          renderSubjectInputs();
+        });
+      });
+    }
+    renderSubjectInputs();
 
-      resultUploadSubmitBtn.disabled = true;
-      resultUploadSubmitBtn.querySelector('.btn-label').textContent = 'Saving...';
+    if (examAddSubjectBtn) {
+      examAddSubjectBtn.addEventListener('click', function () {
+        currentExamSubjects.push({ name: '', max: 100 });
+        renderSubjectInputs();
+      });
+    }
 
-      try {
-        await setDoc(doc(db, 'results', uid), {
-          studentUid: uid,
-          studentId: student ? student.studentId : null,
-          rollNumber: student ? (student.rollNumber || null) : null,
-          studentName: student ? student.name : null,
-          class: student ? student.class : null,
-          subjects: subjects,
-          uploadedBy: profile.name,
-          uploadedAt: serverTimestamp()
+    function gradeFor(marks, max) {
+      if (!max || max <= 0) return '—';
+      var pct = (marks / max) * 100;
+      if (pct >= 90) return 'A+';
+      if (pct >= 75) return 'A';
+      if (pct >= 60) return 'B';
+      if (pct >= 45) return 'C';
+      if (pct >= 33) return 'D';
+      return 'E';
+    }
+
+    if (examLoadStudentsBtn) {
+      examLoadStudentsBtn.addEventListener('click', function () {
+        if (!examName.value.trim()) { alert('Please enter Examination Name'); return; }
+        if (!examClass.value) { alert('Please select Class'); return; }
+        if (currentExamSubjects.length === 0) { alert('Add at least one subject'); return; }
+
+        // Sync subjects from inputs
+        currentExamSubjects = [];
+        examSubjectsList.querySelectorAll('.exam-sub-name').forEach(function (inp, i) {
+          var maxInp = examSubjectsList.querySelector('.exam-sub-max[data-idx="' + inp.getAttribute('data-idx') + '"]');
+          var name = inp.value.trim();
+          if (name) currentExamSubjects.push({ name: name, max: Number(maxInp && maxInp.value) || 100 });
+        });
+        if (currentExamSubjects.length === 0) { alert('Add at least one subject'); return; }
+
+        var classVal = examClass.value;
+        var sectionVal = examSection.value;
+        var list = allStudents.filter(function (s) {
+          if (s.class !== classVal) return false;
+          if (sectionVal !== 'all' && (s.section || '') !== sectionVal) return false;
+          if (s.isDeleted === true) return false;
+          return true;
+        }).sort(function (a, b) { return (a.name || '').localeCompare(b.name || ''); });
+
+        currentExamStudents = list.map(function (s) {
+          return {
+            uid: s.uid,
+            studentId: s.studentId || '',
+            name: s.name || 'Unnamed',
+            rollNumber: s.rollNumber || '',
+            marks: {}
+          };
         });
 
-        // Parent Transparency: notify the student + their linked parent(s)
-        try {
-          var resultLinkedParents = await getLinkedParentUids(uid);
-          await sendNotification({
-            senderUid: user.uid,
-            senderName: profile.name,
-            targetType: 'student',
-            targetLabel: student ? student.name : 'Student',
-            recipientUids: [uid].concat(resultLinkedParents),
-            title: 'Result Published',
-            message: (student ? student.class + ' — ' : '') + 'Your latest result has been published. Check the Results panel.'
-          });
-        } catch (notifyErr) {
-          console.error('Could not send result notification:', notifyErr);
+        if (currentExamStudents.length === 0) {
+          alert('No students found for this class/section');
+          return;
         }
 
-        alert('Result saved successfully!');
-      } catch (err) {
-        alert('Could not save result: ' + err.message);
+        // Build table header
+        var headHtml = '<tr><th>Student</th><th>SIS ID</th>';
+        currentExamSubjects.forEach(function (sub) {
+          headHtml += '<th>' + escapeHtml(sub.name) + '<br><small>(Max ' + sub.max + ')</small></th>';
+        });
+        headHtml += '<th>Total</th><th>%</th></tr>';
+        examMarksTableHead.innerHTML = headHtml;
+
+        // Build rows
+        examMarksTableBody.innerHTML = currentExamStudents.map(function (s, idx) {
+          var cells = currentExamSubjects.map(function (sub) {
+            return '<td><input type="number" min="0" max="' + sub.max + '" class="exam-mark-input" data-idx="' + idx + '" data-subject="' + escapeHtml(sub.name) + '" value="" style="width:70px; padding:4px 6px; border:2px solid var(--color-border); border-radius:6px;"></td>';
+          }).join('');
+          return (
+            '<tr data-idx="' + idx + '">' +
+              '<td>' + escapeHtml(s.name) + '</td>' +
+              '<td>' + escapeHtml(s.studentId) + '</td>' +
+              cells +
+              '<td class="exam-total-cell">—</td>' +
+              '<td class="exam-pct-cell">—</td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        examStudentCountLabel.textContent = '(' + currentExamStudents.length + ' students)';
+        examMarksCard.style.display = 'block';
+        examSaveMsg.textContent = '';
+
+        // Live total calculation
+        examMarksTableBody.querySelectorAll('.exam-mark-input').forEach(function (inp) {
+          inp.addEventListener('input', function () {
+            var idx = parseInt(inp.getAttribute('data-idx'), 10);
+            var subject = inp.getAttribute('data-subject');
+            var val = Number(inp.value);
+            if (isNaN(val)) val = 0;
+            currentExamStudents[idx].marks[subject] = val;
+
+            var total = 0, maxTotal = 0;
+            currentExamSubjects.forEach(function (sub) {
+              maxTotal += sub.max;
+              total += (currentExamStudents[idx].marks[sub.name] || 0);
+            });
+            var pct = maxTotal > 0 ? ((total / maxTotal) * 100).toFixed(1) : '0';
+            var row = examMarksTableBody.querySelector('tr[data-idx="' + idx + '"]');
+            if (row) {
+              row.querySelector('.exam-total-cell').textContent = total + ' / ' + maxTotal;
+              row.querySelector('.exam-pct-cell').textContent = pct + '%';
+            }
+          });
+        });
+      });
+    }
+
+    async function saveExamResults(status) {
+      if (currentExamStudents.length === 0) {
+        alert('Load students first');
+        return;
+      }
+      if (!examName.value.trim() || !examClass.value) {
+        alert('Exam name and class are required');
+        return;
       }
 
-      resultUploadSubmitBtn.disabled = false;
-      resultUploadSubmitBtn.querySelector('.btn-label').textContent = 'Save Result';
-    });
+      examSaveDraftBtn.disabled = true;
+      examPublishBtn.disabled = true;
+      examSaveMsg.textContent = 'Saving...';
+      examSaveMsg.style.color = '';
+
+      var session = examSession.value;
+      var cycle = examCycle.value;
+      var name = examName.value.trim();
+      var classVal = examClass.value;
+      var sectionVal = examSection.value;
+
+      // Create / update examination document
+      var examId = (session + '_' + cycle + '_' + name + '_' + classVal + '_' + sectionVal)
+        .replace(/\s+/g, '-')
+        .replace(/[^a-zA-Z0-9\-_]/g, '');
+
+      var examDoc = {
+        session: session,
+        cycle: cycle,
+        name: name,
+        class: classVal,
+        section: sectionVal,
+        subjects: currentExamSubjects,
+        status: status,
+        createdBy: user.uid,
+        createdByName: profile.name || 'Staff',
+        updatedAt: serverTimestamp()
+      };
+      if (status === 'published') {
+        examDoc.publishedAt = serverTimestamp();
+        examDoc.publishedBy = profile.name || user.uid;
+      }
+
+      try {
+        await setDoc(doc(db, 'examinations', examId), examDoc, { merge: true });
+
+        // Save each student's result
+        var batchPromises = currentExamStudents.map(function (s) {
+          var subjectsArr = currentExamSubjects.map(function (sub) {
+            var marks = s.marks[sub.name] || 0;
+            return {
+              name: sub.name,
+              marks: marks,
+              max: sub.max,
+              grade: gradeFor(marks, sub.max)
+            };
+          });
+          var total = subjectsArr.reduce(function (sum, x) { return sum + x.marks; }, 0);
+          var maxTotal = subjectsArr.reduce(function (sum, x) { return sum + x.max; }, 0);
+          var percentage = maxTotal > 0 ? Number(((total / maxTotal) * 100).toFixed(1)) : 0;
+
+          var resultId = examId + '_' + s.uid;
+          var resultDoc = {
+            examId: examId,
+            session: session,
+            cycle: cycle,
+            examName: name,
+            class: classVal,
+            section: sectionVal,
+            studentUid: s.uid,
+            studentId: s.studentId,
+            studentName: s.name,
+            rollNumber: s.rollNumber,
+            subjects: subjectsArr,
+            total: total,
+            maxTotal: maxTotal,
+            percentage: percentage,
+            overallGrade: gradeFor(total, maxTotal),
+            status: status,
+            updatedAt: serverTimestamp()
+          };
+          if (status === 'published') {
+            resultDoc.publishedAt = serverTimestamp();
+          }
+          return setDoc(doc(db, 'examResults', resultId), resultDoc, { merge: true });
+        });
+
+        await Promise.all(batchPromises);
+
+        examSaveMsg.textContent = status === 'published'
+          ? 'Results published successfully! Students & parents can now see them.'
+          : 'Draft saved. You can come back and publish later.';
+        examSaveMsg.style.color = 'var(--color-green)';
+      } catch (err) {
+        console.error(err);
+        examSaveMsg.textContent = 'Error: ' + err.message;
+        examSaveMsg.style.color = 'var(--color-red)';
+      }
+
+      examSaveDraftBtn.disabled = false;
+      examPublishBtn.disabled = false;
+    }
+
+    if (examSaveDraftBtn) {
+      examSaveDraftBtn.addEventListener('click', function () { saveExamResults('draft'); });
+    }
+    if (examPublishBtn) {
+      examPublishBtn.addEventListener('click', function () {
+        if (!confirm('Publish these results? Students and parents will be able to see them.')) return;
+        saveExamResults('published');
+      });
+    }
 
     /* =====================================================
        DAILY ATTENDANCE (Teacher-friendly)

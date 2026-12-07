@@ -139,10 +139,12 @@ document.addEventListener('DOMContentLoaded', function () {
     }, function (err) { console.error('Link status listener error:', err); });
 
     function watchLinkedResults(studentUid) {
+      // Legacy simple results
       onSnapshot(doc(db, 'results', studentUid), function (docSnap) {
         var tbody = document.getElementById('parentResultsTableBody');
+        if (!tbody) return;
         if (!docSnap.exists()) {
-          tbody.innerHTML = '<tr><td colspan="4">No results published for your child yet.</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="4">No legacy results published yet.</td></tr>';
           return;
         }
         var subjects = docSnap.data().subjects || [];
@@ -152,6 +154,59 @@ document.addEventListener('DOMContentLoaded', function () {
           return '<tr><td>' + escapeHtml(s.name) + '</td><td>' + s.marks + '</td><td>' + s.max + '</td><td>' + grade + '</td></tr>';
         }).join('');
       }, function (err) { console.error('Linked results listener error:', err); });
+
+      // Structured published exams
+      loadParentStructuredExams(studentUid);
+    }
+
+    async function loadParentStructuredExams(studentUid) {
+      var listEl = document.getElementById('parentStructuredExamsList');
+      if (!listEl) return;
+
+      try {
+        var q = query(
+          collection(db, 'examResults'),
+          where('studentUid', '==', studentUid),
+          where('status', '==', 'published')
+        );
+        var snap = await getDocs(q);
+
+        if (snap.empty) {
+          listEl.innerHTML = '<p class="list-empty-state">No published examination results yet.</p>';
+          return;
+        }
+
+        var exams = [];
+        snap.forEach(function (docSnap) {
+          exams.push(docSnap.data());
+        });
+
+        listEl.innerHTML = exams.map(function (exam) {
+          var subjectsHtml = (exam.subjects || []).map(function (s) {
+            return '<tr><td>' + escapeHtml(s.name) + '</td><td>' + s.marks + '</td><td>' + s.max + '</td><td>' + escapeHtml(s.grade || '') + '</td></tr>';
+          }).join('');
+
+          return (
+            '<div style="margin-bottom:16px; padding-bottom:16px; border-bottom:1px solid var(--color-border);">' +
+              '<h4 style="margin:0 0 6px;">' + escapeHtml(exam.examName || 'Exam') + '</h4>' +
+              '<p style="font-size:13px; color:var(--color-text-muted); margin:0 0 10px;">' +
+                escapeHtml(exam.cycle || '') + ' · ' + escapeHtml(exam.session || '') +
+                ' · <strong>' + (exam.total || 0) + '/' + (exam.maxTotal || 0) + '</strong>' +
+                ' · <strong>' + (exam.percentage || 0) + '%</strong> · Grade: <strong>' + escapeHtml(exam.overallGrade || '') + '</strong>' +
+              '</p>' +
+              '<div class="data-table-wrapper">' +
+                '<table class="data-table">' +
+                  '<thead><tr><th>Subject</th><th>Marks</th><th>Max</th><th>Grade</th></tr></thead>' +
+                  '<tbody>' + subjectsHtml + '</tbody>' +
+                '</table>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      } catch (err) {
+        console.error('Parent structured exams error:', err);
+        listEl.innerHTML = '<p class="list-empty-state" style="color:var(--color-red);">Could not load published exams.</p>';
+      }
     }
 
     function watchLinkedAttendance(studentUid) {
