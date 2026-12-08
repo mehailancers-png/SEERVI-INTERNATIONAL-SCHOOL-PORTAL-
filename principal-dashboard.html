@@ -68,132 +68,113 @@
 
       <div class="dashboard-header">
         <div>
-          <h1>School Overview</h1>
-          <p>A single-screen view of the entire ERP.</p>
+          <h1>School Transparency Overview</h1>
+          <p>Everything important in one simple view.</p>
         </div>
       </div>
 
-      <!-- ============ TOP-LEVEL STATS ============ -->
-      <div class="stat-grid">
+      <!-- TOP STATS -->
+      <div class="stat-grid" style="margin-bottom:24px;">
         <div class="stat-card">
           <div class="stat-card-value" id="statTotalStudents">—</div>
-          <div class="stat-card-label">Total Students</div>
+          <div class="stat-card-label">Students</div>
         </div>
         <div class="stat-card">
           <div class="stat-card-value" id="statTotalParents">—</div>
-          <div class="stat-card-label">Total Parents</div>
+          <div class="stat-card-label">Parents</div>
         </div>
         <div class="stat-card">
           <div class="stat-card-value" id="statTotalTeachers">—</div>
-          <div class="stat-card-label">Total Teachers</div>
-        </div>
-        <div class="stat-card">
-          <div class="stat-card-value" id="statTotalClasses">—</div>
-          <div class="stat-card-label">Total Classes</div>
+          <div class="stat-card-label">Teachers</div>
         </div>
         <div class="stat-card">
           <div class="stat-card-value" id="statPendingDocsP">—</div>
-          <div class="stat-card-label">Pending Document Verifications</div>
+          <div class="stat-card-label">Pending Docs</div>
         </div>
         <div class="stat-card">
           <div class="stat-card-value" id="statPendingApptsP">—</div>
           <div class="stat-card-label">Pending Appointments</div>
         </div>
+        <div class="stat-card">
+          <div class="stat-card-value" id="statTodayAttendancePct">—</div>
+          <div class="stat-card-label">Today's Attendance %</div>
+        </div>
       </div>
 
-      <!-- ============ RECENT NOTIFICATIONS ============ -->
-      <div class="dashboard-card">
-        <h3 class="dashboard-card-title">Recent Notifications (School-wide)</h3>
+      <!-- TODAY'S ATTENDANCE BY CLASS -->
+      <div class="dashboard-card" style="margin-bottom:20px;">
+        <h3 class="dashboard-card-title">Today's Attendance (by Class)</h3>
+        <p style="font-size:13px; color:var(--color-text-muted); margin:0 0 12px;">Select a date if you want to check another day.</p>
+        <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:14px;">
+          <div class="form-group" style="margin:0;">
+            <label for="prinOverviewDate">Date</label>
+            <input type="date" id="prinOverviewDate">
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="prinOverviewLoadAtt">Refresh</button>
+        </div>
+        <div class="data-table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Class</th>
+                <th>Section</th>
+                <th>Present</th>
+                <th>Absent</th>
+                <th>Leave</th>
+                <th>%</th>
+                <th>Marked By</th>
+              </tr>
+            </thead>
+            <tbody id="prinAttByClassBody">
+              <tr><td colspan="7">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- RECENT PUBLISHED EXAMS -->
+      <div class="dashboard-card" style="margin-bottom:20px;">
+        <h3 class="dashboard-card-title">Recently Published Exams</h3>
+        <div id="prinRecentExamsList">
+          <p class="list-empty-state">Loading...</p>
+        </div>
+      </div>
+
+      <!-- PENDING DOCUMENTS -->
+      <div class="dashboard-card" style="margin-bottom:20px;">
+        <h3 class="dashboard-card-title">Pending Document Verifications</h3>
+        <div id="prinPendingDocsList">
+          <p class="list-empty-state">Loading...</p>
+        </div>
+      </div>
+
+      <!-- RECENT NOTIFICATIONS -->
+      <div class="dashboard-card" style="margin-bottom:20px;">
+        <h3 class="dashboard-card-title">Recent School Notifications</h3>
         <div class="notice-list" id="principalNotificationsList">
           <p class="list-empty-state">Loading...</p>
         </div>
       </div>
 
-      <!-- ============ LATEST SCHOOL NEWS ============ -->
-      <div class="dashboard-card">
-        <h3 class="dashboard-card-title">Latest School News</h3>
-        <div class="notice-list" id="principalNewsList">
+      <!-- APPOINTMENTS / PARENT-TEACHER -->
+      <div class="dashboard-card" style="margin-bottom:20px;">
+        <h3 class="dashboard-card-title">Parent–Teacher Appointments</h3>
+        <div id="prinAppointmentsList">
           <p class="list-empty-state">Loading...</p>
         </div>
       </div>
 
-      <!-- ============ RECENT FEEDBACK ============ -->
-      <div class="dashboard-card">
-        <h3 class="dashboard-card-title">Recent Feedback</h3>
+      <!-- RECENT FEEDBACK -->
+      <div class="dashboard-card" style="margin-bottom:20px;">
+        <h3 class="dashboard-card-title">Recent Feedback / Communication</h3>
         <div class="notice-list" id="principalFeedbackList">
           <p class="list-empty-state">Loading...</p>
         </div>
       </div>
 
-
-      <!-- ============ ATTENDANCE RECORDS (Principal) ============ -->
-      <section class="dashboard-panel" data-panel="attendance-records" id="attendanceRecordsPanel" style="display:none;">
-        <div class="dashboard-header">
-          <div>
-            <h1>Attendance Records</h1>
-            <p>View daily attendance of any class across the school.</p>
-          </div>
-        </div>
-
-        <div class="dashboard-card" style="margin-bottom:20px;">
-          <div class="search-form" style="display:flex; gap:14px; flex-wrap:wrap; align-items:flex-end;">
-            <div class="form-group" style="margin:0;">
-              <label for="prinAttClass">Class</label>
-              <select id="prinAttClass">
-                <option value="">Select Class</option>
-                <option>Nursery</option><option>LKG</option><option>UKG</option>
-                <option>Class 1</option><option>Class 2</option><option>Class 3</option>
-                <option>Class 4</option><option>Class 5</option><option>Class 6</option>
-                <option>Class 7</option><option>Class 8</option><option>Class 9</option>
-                <option>Class 10</option><option>Class 11</option><option>Class 12</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="prinAttSection">Section</label>
-              <select id="prinAttSection">
-                <option value="all">All</option>
-                <option>A</option><option>B</option><option>C</option><option>D</option>
-              </select>
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="prinAttDate">Date (optional)</label>
-              <input type="date" id="prinAttDate">
-            </div>
-            <button type="button" class="btn btn-primary" id="prinAttLoadBtn">Load Records</button>
-          </div>
-        </div>
-
-        <div class="dashboard-card" id="prinAttSummaryCard" style="display:none; margin-bottom:20px;">
-          <h3 class="dashboard-card-title">Summary</h3>
-          <div id="prinAttSummary" class="stat-grid"></div>
-        </div>
-
-        <div class="dashboard-card" id="prinAttListCard" style="display:none;">
-          <h3 class="dashboard-card-title">Student-wise Status</h3>
-          <div class="data-table-wrapper">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Name</th>
-                  <th>SIS ID</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody id="prinAttTableBody">
-                <tr><td colspan="3">Select class and load records.</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ============ LATEST ACTIVITY LOGS ============ -->
-      <div class="dashboard-card">
-        <h3 class="dashboard-card-title">Latest Activity</h3>
-        <div class="notice-list" id="principalActivityList">
-          <p class="list-empty-state">Loading...</p>
-        </div>
-      </div>
+      <p style="font-size:13px; color:var(--color-text-muted); margin-top:8px;">
+        For detailed class-wise attendance, marking, and result entry → use <a href="staff-dashboard.html">Staff Dashboard</a>.
+      </p>
 
     </div>
   </div>
