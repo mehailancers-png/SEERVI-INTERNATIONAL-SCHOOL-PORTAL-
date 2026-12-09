@@ -851,6 +851,26 @@ document.addEventListener('DOMContentLoaded', function () {
 
         await Promise.all(batchPromises);
 
+        if (status === 'published') {
+          try {
+            startParentsListenerIfNeeded();
+            var examUids = resolveRecipients('class', classVal, allStudents, allParents || []);
+            var examParents = resolveRecipients('allParents', null, allStudents, allParents || []);
+            examUids = examUids.concat(examParents).filter(function (v, i, a) { return a.indexOf(v) === i; });
+            if (examUids.length) {
+              await sendNotification({
+                senderUid: user.uid,
+                senderName: profile.name || 'Staff',
+                targetType: 'class',
+                targetLabel: classVal,
+                recipientUids: examUids,
+                title: 'Results Published: ' + name,
+                message: name + ' (' + cycle + ') results for ' + classVal + ' are now available.'
+              });
+            }
+          } catch (ne) { console.warn('Exam notify failed', ne); }
+        }
+
         examSaveMsg.textContent = status === 'published'
           ? 'Results published successfully! Students & parents can now see them.'
           : 'Draft saved. You can come back and publish later.';
@@ -1096,6 +1116,24 @@ document.addEventListener('DOMContentLoaded', function () {
         attSummaryCard.style.display = 'block';
         attSaveMsg.textContent = 'Saved successfully!';
         attSaveMsg.style.color = 'var(--color-green)';
+
+        try {
+          startParentsListenerIfNeeded();
+          var attUids = resolveRecipients('class', attClass.value, allStudents, allParents || []);
+          var attParents = resolveRecipients('allParents', null, allStudents, allParents || []);
+          attUids = attUids.concat(attParents).filter(function (v, i, a) { return a.indexOf(v) === i; });
+          if (attUids.length) {
+            await sendNotification({
+              senderUid: user.uid,
+              senderName: profile.name || 'Staff',
+              targetType: 'class',
+              targetLabel: attClass.value,
+              recipientUids: attUids,
+              title: 'Attendance marked for ' + attClass.value,
+              message: 'Attendance for ' + attClass.value + ' on ' + attDate.value + ' has been saved. Present: ' + present + ', Absent: ' + absent + ', Leave: ' + leave + '.'
+            });
+          }
+        } catch (ne) { console.warn('Attendance notify failed', ne); }
       } catch (err) {
         console.error(err);
         attSaveMsg.textContent = 'Error: ' + err.message;
@@ -1183,6 +1221,24 @@ document.addEventListener('DOMContentLoaded', function () {
           uploadedByName: profile.name,
           uploadedAt: serverTimestamp()
         });
+
+        try {
+          startParentsListenerIfNeeded();
+          var pyqUids = resolveRecipients('class', classVal, allStudents, allParents || []);
+          var pyqParents = resolveRecipients('allParents', null, allStudents, allParents || []);
+          pyqUids = pyqUids.concat(pyqParents).filter(function (v, i, a) { return a.indexOf(v) === i; });
+          if (pyqUids.length) {
+            await sendNotification({
+              senderUid: user.uid,
+              senderName: profile.name || 'Staff',
+              targetType: 'class',
+              targetLabel: classVal,
+              recipientUids: pyqUids,
+              title: 'New PYQ uploaded',
+              message: title + ' (' + subjectVal + ') for ' + classVal + ' is now available.'
+            });
+          }
+        } catch (ne) { console.warn('PYQ notify failed', ne); }
 
         pyqUploadForm.reset();
         pyqFileInput.value = '';
@@ -1880,6 +1936,22 @@ document.addEventListener('DOMContentLoaded', function () {
           publishedAt: serverTimestamp()
         });
 
+        try {
+          startParentsListenerIfNeeded();
+          var blogUids = resolveRecipients('school', null, allStudents, allParents || []);
+          if (blogUids.length) {
+            await sendNotification({
+              senderUid: user.uid,
+              senderName: profile.name || 'Staff',
+              targetType: 'school',
+              targetLabel: 'Whole School',
+              recipientUids: blogUids,
+              title: 'New Blog Post',
+              message: (title || 'A new article') + ' has been published on the School Blog.'
+            });
+          }
+        } catch (ne) { console.warn('Blog notify failed', ne); }
+
         blogPublishForm.reset();
         blogCoverInput.value = '';
         blogCoverSelected.hidden = true;
@@ -1965,19 +2037,41 @@ document.addEventListener('DOMContentLoaded', function () {
     function showMediaFile(file) { mediaFileName.textContent = file.name; mediaSelectedFile.hidden = false; }
     mediaFileRemove.addEventListener('click', function () { mediaFileInput.value = ''; mediaSelectedFile.hidden = true; });
 
+    // Show custom activity field when "Other" selected
+    var mediaEventSelectEl = document.getElementById('mediaEventSelect');
+    var mediaEventCustomWrap = document.getElementById('mediaEventCustomWrap');
+    if (mediaEventSelectEl) {
+      mediaEventSelectEl.addEventListener('change', function () {
+        if (mediaEventCustomWrap) mediaEventCustomWrap.hidden = mediaEventSelectEl.value !== 'Other';
+      });
+    }
+    // Default event date = today
+    var mediaDateInputEl = document.getElementById('mediaDateInput');
+    if (mediaDateInputEl && !mediaDateInputEl.value) {
+      mediaDateInputEl.value = new Date().toISOString().slice(0, 10);
+    }
+
     mediaUploadForm.addEventListener('submit', async function (e) {
       e.preventDefault();
       var file = mediaFileInput.files && mediaFileInput.files[0];
       var title = document.getElementById('mediaTitleInput').value.trim();
-      var classVal = document.getElementById('mediaClassSelect').value;
-      var eventName = document.getElementById('mediaEventSelect').value;
+      var eventSelect = document.getElementById('mediaEventSelect').value;
+      var eventCustom = (document.getElementById('mediaEventCustom') && document.getElementById('mediaEventCustom').value.trim()) || '';
+      var eventName = eventSelect === 'Other' ? eventCustom : eventSelect;
+      var sessionVal = document.getElementById('mediaSessionSelect').value;
+      var dateVal = document.getElementById('mediaDateInput').value;
+      var classVal = document.getElementById('mediaClassSelect').value || 'all';
 
-      if (!file || !title || !classVal || !eventName) {
-        alert('Please fill in Title, Class, Event and choose a file.');
+      if (!file || !title || !eventName || !sessionVal || !dateVal) {
+        alert('Please fill Title, Activity, Academic Year, Date and choose a file.');
         return;
       }
       if (file.size > 50 * 1024 * 1024) {
         alert('File is too large. Maximum size is 50 MB.');
+        return;
+      }
+      if (!window.uploadFileToCloudinary) {
+        alert('Upload helper not loaded. Refresh the page and try again.');
         return;
       }
 
@@ -1993,20 +2087,52 @@ document.addEventListener('DOMContentLoaded', function () {
 
         await addDoc(collection(db, 'media'), {
           title: title,
-          class: classVal,
           event: eventName,
+          session: sessionVal,
+          eventDate: dateVal,
+          class: classVal,
           mediaType: /\.(mp4|mov|avi|webm)$/i.test(file.name) ? 'video' : 'image',
           fileURL: result.secureUrl,
+          fileName: file.name,
           uploadedByUid: user.uid,
-          uploadedByName: profile.name,
+          uploadedByName: profile.name || 'Staff',
           uploadedAt: serverTimestamp()
         });
+
+        // Auto-notify students (+ parents if loaded)
+        try {
+          startParentsListenerIfNeeded();
+          var uids = [];
+          if (classVal && classVal !== 'all') {
+            uids = resolveRecipients('class', classVal, allStudents, allParents || []);
+            var parentUids = resolveRecipients('allParents', null, allStudents, allParents || []);
+            uids = uids.concat(parentUids);
+          } else {
+            uids = resolveRecipients('school', null, allStudents, allParents || []);
+          }
+          // unique
+          uids = uids.filter(function (v, i, a) { return a.indexOf(v) === i; });
+          if (uids.length) {
+            await sendNotification({
+              senderUid: user.uid,
+              senderName: profile.name || 'Staff',
+              targetType: classVal !== 'all' ? 'class' : 'school',
+              targetLabel: classVal !== 'all' ? classVal : 'Whole School',
+              recipientUids: uids,
+              title: 'New Media: ' + title,
+              message: eventName + ' (' + dateVal + ', ' + sessionVal + ') has been added to Media Centre.'
+            });
+          }
+        } catch (notifyErr) {
+          console.warn('Media notify failed:', notifyErr);
+        }
 
         mediaUploadForm.reset();
         mediaFileInput.value = '';
         mediaSelectedFile.hidden = true;
         mediaProgressWrapper.hidden = true;
-        alert('Media uploaded!');
+        if (mediaDateInputEl) mediaDateInputEl.value = new Date().toISOString().slice(0, 10);
+        alert('Media uploaded successfully!');
       } catch (err) {
         console.error(err);
         alert('Upload failed: ' + err.message);
@@ -2027,7 +2153,7 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         uploadedMediaList.innerHTML = snapshot.docs.map(function (docSnap) {
           var m = docSnap.data();
-          var meta = [m.class, m.event].filter(Boolean).join(' • ');
+          var meta = [m.event, m.session, m.eventDate, m.class && m.class !== 'all' ? m.class : ''].filter(Boolean).join(' • ');
           return (
             '<article class="document-item">' +
               '<div class="document-item-main">' +
