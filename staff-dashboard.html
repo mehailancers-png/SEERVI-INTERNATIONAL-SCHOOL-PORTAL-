@@ -685,14 +685,17 @@
       <!-- ============ MEDIA CENTRE PANEL ============ -->
       <section class="dashboard-panel" data-panel="media">
         <div class="dashboard-header">
-          <div><h1>Media Centre</h1><p>Upload event photos and videos, categorized by event.</p></div>
+          <div>
+            <h1>Media Centre</h1>
+            <p>Upload event photos and videos with academic year, activity and date.</p>
+          </div>
         </div>
         <div class="dashboard-card">
           <form id="mediaUploadForm">
             <div class="upload-dropzone" id="mediaDropzone" tabindex="0" role="button" style="margin-bottom:22px;">
               <div class="upload-dropzone-icon">🖼️</div>
               <p class="upload-dropzone-text"><strong>Click to upload</strong> a photo or video</p>
-              <p class="upload-dropzone-hint">Max 50 MB</p>
+              <p class="upload-dropzone-hint">Max 50 MB · Images or videos</p>
               <input type="file" id="mediaFileInput" hidden required accept="image/*,video/*">
             </div>
             <div class="upload-selected-file" id="mediaSelectedFile" hidden style="margin-bottom:22px;">
@@ -704,16 +707,57 @@
               <div class="upload-progress-bar"><div class="upload-progress-fill" id="mediaProgressFill"></div></div>
               <span class="upload-progress-label" id="mediaProgressLabel">Uploading... 0%</span>
             </div>
-            <div class="search-form" style="margin-bottom:22px;">
-              <div class="form-group">
-                <label for="mediaTitleInput">Title</label>
-                <input type="text" id="mediaTitleInput" placeholder="e.g. Sports Day Race" required>
+
+            <div class="search-form" style="margin-bottom:22px; display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px;">
+              <div class="form-group" style="margin:0;">
+                <label for="mediaTitleInput">Title *</label>
+                <input type="text" id="mediaTitleInput" placeholder="e.g. 100m Final Race" required>
               </div>
-              <div class="form-group">
-                <label for="mediaEventInput">Event</label>
-                <input type="text" id="mediaEventInput" placeholder="e.g. Annual Sports Day 2026" required>
+              <div class="form-group" style="margin:0;">
+                <label for="mediaEventSelect">Activity / Function *</label>
+                <select id="mediaEventSelect" required>
+                  <option value="">Select activity</option>
+                  <option>Annual Day</option>
+                  <option>Sports Day</option>
+                  <option>Independence Day</option>
+                  <option>Republic Day</option>
+                  <option>Science Exhibition</option>
+                  <option>Cultural Programme</option>
+                  <option>Parent Meeting</option>
+                  <option>Farewell</option>
+                  <option>Orientation</option>
+                  <option>Other</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;" id="mediaEventCustomWrap" hidden>
+                <label for="mediaEventCustom">Custom Activity Name</label>
+                <input type="text" id="mediaEventCustom" placeholder="Type activity name">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="mediaSessionSelect">Academic Year *</label>
+                <select id="mediaSessionSelect" required>
+                  <option value="2026-27">2026-27</option>
+                  <option value="2025-26">2025-26</option>
+                  <option value="2024-25">2024-25</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="mediaDateInput">Event Date *</label>
+                <input type="date" id="mediaDateInput" required>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label for="mediaClassSelect">Related Class (optional)</label>
+                <select id="mediaClassSelect">
+                  <option value="all">Whole School</option>
+                  <option>Nursery</option><option>LKG</option><option>UKG</option>
+                  <option>Class 1</option><option>Class 2</option><option>Class 3</option>
+                  <option>Class 4</option><option>Class 5</option><option>Class 6</option>
+                  <option>Class 7</option><option>Class 8</option><option>Class 9</option>
+                  <option>Class 10</option><option>Class 11</option><option>Class 12</option>
+                </select>
               </div>
             </div>
+
             <button type="submit" class="btn btn-primary ripple" id="mediaUploadSubmitBtn">
               <span class="btn-label">Upload Media</span>
             </button>
