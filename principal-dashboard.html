@@ -132,11 +132,55 @@
         </div>
       </div>
 
-      <!-- RECENT PUBLISHED EXAMS -->
+      <!-- SCHOOL-WIDE RESULTS (same examResults / examinations ecosystem) -->
       <div class="dashboard-card" style="margin-bottom:20px;">
-        <h3 class="dashboard-card-title">Recently Published Exams</h3>
+        <h3 class="dashboard-card-title">School-wide Results Overview</h3>
+        <div class="stat-grid" style="margin-bottom:16px;">
+          <div class="stat-card">
+            <div class="stat-card-value" id="prinStatPublishedExams">—</div>
+            <div class="stat-card-label">Published Exams</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-value" id="prinStatPublishedResults">—</div>
+            <div class="stat-card-label">Published Result Records</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-card-value" id="prinStatAvgPercentage">—</div>
+            <div class="stat-card-label">Avg % (published)</div>
+          </div>
+        </div>
+        <p style="font-size:13px; color:var(--color-text-muted); margin:0 0 12px;">
+          Draft results stay private to staff. Only <strong>published</strong> exams appear here for students and parents.
+        </p>
         <div id="prinRecentExamsList">
           <p class="list-empty-state">Loading...</p>
+        </div>
+      </div>
+
+      <div class="dashboard-card" style="margin-bottom:20px;">
+        <h3 class="dashboard-card-title">Class Result Details</h3>
+        <div class="search-form" style="display:grid; grid-template-columns:1fr auto; gap:12px; margin-bottom:14px;">
+          <select id="prinExamSelect">
+            <option value="">Select a published exam…</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="prinLoadExamResultsBtn">Load Results</button>
+        </div>
+        <div class="data-table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>SIS ID</th>
+                <th>Class</th>
+                <th>Total</th>
+                <th>%</th>
+                <th>Grade</th>
+              </tr>
+            </thead>
+            <tbody id="prinExamResultsBody">
+              <tr><td colspan="6">Select a published exam to view student-wise results.</td></tr>
+            </tbody>
+          </table>
         </div>
       </div>
 
