@@ -150,18 +150,42 @@ document.addEventListener('DOMContentLoaded', function () {
     var loadAttBtn = document.getElementById('prinOverviewLoadAtt');
     if (loadAttBtn) loadAttBtn.addEventListener('click', loadAttendanceOverview);
 
-    /* ========== RECENT PUBLISHED EXAMS ========== */
+    /* ========== SCHOOL-WIDE RESULTS (examinations + examResults) ========== */
+    var publishedExamCache = []; // {id, data}
+
     async function loadRecentExams() {
       var list = document.getElementById('prinRecentExamsList');
+      var select = document.getElementById('prinExamSelect');
       if (!list) return;
       try {
-        var snap = await getDocs(query(collection(db, 'examinations'), where('status', '==', 'published'), limit(10)));
+        var snap = await getDocs(query(collection(db, 'examinations'), where('status', '==', 'published'), limit(25)));
+        publishedExamCache = [];
+
         if (snap.empty) {
           list.innerHTML = '<p class="list-empty-state">No exams published yet.</p>';
+          if (select) select.innerHTML = '<option value="">No published exams</option>';
+          var z1 = document.getElementById('prinStatPublishedExams');
+          if (z1) z1.textContent = '0';
           return;
         }
-        list.innerHTML = snap.docs.map(function (docSnap) {
-          var e = docSnap.data();
+
+        snap.forEach(function (docSnap) {
+          publishedExamCache.push({ id: docSnap.id, data: docSnap.data() });
+        });
+
+        if (select) {
+          select.innerHTML = '<option value="">Select a published exam…</option>' +
+            publishedExamCache.map(function (item) {
+              var e = item.data;
+              var label = (e.name || 'Exam') + ' · ' + (e.class || '') +
+                (e.section && e.section !== 'all' ? '-' + e.section : '') +
+                ' · ' + (e.cycle || '');
+              return '<option value="' + escapeHtml(item.id) + '">' + escapeHtml(label) + '</option>';
+            }).join('');
+        }
+
+        list.innerHTML = publishedExamCache.map(function (item) {
+          var e = item.data;
           return (
             '<div class="notice-item">' +
               '<span class="notice-item-icon">📊</span>' +
@@ -175,12 +199,81 @@ document.addEventListener('DOMContentLoaded', function () {
             '</div>'
           );
         }).join('');
+
+        var elEx = document.getElementById('prinStatPublishedExams');
+        if (elEx) elEx.textContent = String(publishedExamCache.length);
+
+        // Aggregate published result records (status == published only)
+        try {
+          var rSnap = await getDocs(query(collection(db, 'examResults'), where('status', '==', 'published'), limit(500)));
+          var count = 0;
+          var sumPct = 0;
+          rSnap.forEach(function (d) {
+            count++;
+            sumPct += Number(d.data().percentage) || 0;
+          });
+          var elR = document.getElementById('prinStatPublishedResults');
+          var elA = document.getElementById('prinStatAvgPercentage');
+          if (elR) elR.textContent = String(count);
+          if (elA) elA.textContent = count > 0 ? (sumPct / count).toFixed(1) + '%' : '—';
+        } catch (aggErr) {
+          console.warn('Result aggregate error', aggErr);
+        }
       } catch (err) {
         console.error(err);
         list.innerHTML = '<p class="list-empty-state">Could not load exams.</p>';
       }
     }
+
+    async function loadPrincipalExamResults() {
+      var select = document.getElementById('prinExamSelect');
+      var tbody = document.getElementById('prinExamResultsBody');
+      if (!select || !tbody) return;
+      var examId = select.value;
+      if (!examId) {
+        tbody.innerHTML = '<tr><td colspan="6">Select a published exam to view student-wise results.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = '<tr><td colspan="6">Loading...</td></tr>';
+      try {
+        var q = query(
+          collection(db, 'examResults'),
+          where('examId', '==', examId),
+          where('status', '==', 'published')
+        );
+        var snap = await getDocs(q);
+        if (snap.empty) {
+          tbody.innerHTML = '<tr><td colspan="6">No published student results for this exam.</td></tr>';
+          return;
+        }
+        var rows = [];
+        snap.forEach(function (docSnap) {
+          rows.push(docSnap.data());
+        });
+        rows.sort(function (a, b) {
+          return (a.studentName || '').localeCompare(b.studentName || '');
+        });
+        tbody.innerHTML = rows.map(function (r) {
+          return (
+            '<tr>' +
+              '<td>' + escapeHtml(r.studentName || '—') + '</td>' +
+              '<td>' + escapeHtml(r.studentId || '—') + '</td>' +
+              '<td>' + escapeHtml(r.class || '—') + (r.section && r.section !== 'all' ? '-' + escapeHtml(r.section) : '') + '</td>' +
+              '<td>' + (r.total != null ? r.total : '—') + '/' + (r.maxTotal != null ? r.maxTotal : '—') + '</td>' +
+              '<td>' + (r.percentage != null ? r.percentage + '%' : '—') + '</td>' +
+              '<td>' + escapeHtml(r.overallGrade || '—') + '</td>' +
+            '</tr>'
+          );
+        }).join('');
+      } catch (err) {
+        console.error(err);
+        tbody.innerHTML = '<tr><td colspan="6" style="color:var(--color-red);">Could not load results. Check Firestore rules/indexes.</td></tr>';
+      }
+    }
+
     loadRecentExams();
+    var prinLoadBtn = document.getElementById('prinLoadExamResultsBtn');
+    if (prinLoadBtn) prinLoadBtn.addEventListener('click', loadPrincipalExamResults);
 
     /* ========== PENDING DOCUMENTS ========== */
     onSnapshot(query(collection(db, 'documents'), where('status', '==', 'pending'), limit(15)), function (snapshot) {

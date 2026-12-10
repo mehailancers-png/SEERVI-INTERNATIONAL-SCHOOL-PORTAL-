@@ -187,8 +187,10 @@ document.addEventListener('DOMContentLoaded', function () {
           exams.push(d);
         });
 
-        // Sort by date if available, else by name
         exams.sort(function (a, b) {
+          var pa = Number(a.percentage) || 0;
+          var pb = Number(b.percentage) || 0;
+          if (pb !== pa) return pb - pa;
           return (b.examName || '').localeCompare(a.examName || '');
         });
 
@@ -214,6 +216,20 @@ document.addEventListener('DOMContentLoaded', function () {
             '</div>'
           );
         }).join('');
+
+        // Prefer structured published exam for top stats (same ecosystem as teacher)
+        if (exams.length) {
+          var latest = exams[0];
+          var pctEl = document.getElementById('statOverallPercentage');
+          var statusEl = document.getElementById('statOverallStatus');
+          var subjEl = document.getElementById('statSubjectCount');
+          if (pctEl && latest.percentage != null) pctEl.textContent = latest.percentage + '%';
+          if (statusEl) {
+            var pctN = Number(latest.percentage) || 0;
+            statusEl.textContent = pctN >= 33 ? 'PASS' : 'FAIL';
+          }
+          if (subjEl) subjEl.textContent = String((latest.subjects || []).length || '—');
+        }
       } catch (err) {
         console.error('Structured exam results error:', err);
         listEl.innerHTML = '<p class="list-empty-state" style="color:var(--color-red);">Could not load published exams.</p>';

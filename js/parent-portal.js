@@ -13,7 +13,9 @@ import {
   where,
   orderBy,
   onSnapshot,
-  doc
+  doc,
+  getDoc,
+  getDocs
 } from "https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore.js";
 
 document.addEventListener('DOMContentLoaded', function () {
@@ -229,6 +231,7 @@ document.addEventListener('DOMContentLoaded', function () {
     async function loadParentStructuredExams(studentUid) {
       var listEl = document.getElementById('parentStructuredExamsList');
       if (!listEl) return;
+      listEl.innerHTML = '<p class="list-empty-state">Loading published exams...</p>';
 
       try {
         var q = query(
@@ -245,7 +248,17 @@ document.addEventListener('DOMContentLoaded', function () {
 
         var exams = [];
         snap.forEach(function (docSnap) {
-          exams.push(docSnap.data());
+          var d = docSnap.data();
+          d._id = docSnap.id;
+          exams.push(d);
+        });
+
+        // Prefer higher percentage first, then name
+        exams.sort(function (a, b) {
+          var pa = Number(a.percentage) || 0;
+          var pb = Number(b.percentage) || 0;
+          if (pb !== pa) return pb - pa;
+          return (b.examName || '').localeCompare(a.examName || '');
         });
 
         listEl.innerHTML = exams.map(function (exam) {
