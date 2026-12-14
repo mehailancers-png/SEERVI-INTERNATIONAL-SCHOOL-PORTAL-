@@ -112,42 +112,66 @@ document.addEventListener('DOMContentLoaded', function () {
       if (childProfileCard) childProfileCard.style.display = visible ? 'block' : 'none';
     }
 
-    async function renderChildProfile(studentUid) {
+    function buildChildProfileHtml(s) {
+      var photoHtml = s.photoURL
+        ? '<img src="' + s.photoURL + '" alt="Photo" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid var(--color-border);">'
+        : '<div style="width:80px;height:80px;border-radius:50%;background:var(--color-border);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;">' + (s.name || 'S').charAt(0).toUpperCase() + '</div>';
+
+      return (
+        '<div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap;">' +
+          photoHtml +
+          '<div>' +
+            '<h2 style="margin:0 0 6px;">' + escapeHtml(s.name || 'Student') + '</h2>' +
+            '<p style="margin:0 0 4px; color:var(--color-text-muted);">SIS ID: <strong>' + escapeHtml(s.studentId || '—') + '</strong></p>' +
+            '<p style="margin:0; font-size:14px;">' +
+              '<strong>Class:</strong> ' + escapeHtml(s.class || '—') +
+              ' &nbsp;|&nbsp; <strong>Section:</strong> ' + escapeHtml(s.section || '—') +
+              ' &nbsp;|&nbsp; <strong>Roll:</strong> ' + escapeHtml(s.rollNumber || '—') +
+            '</p>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    async function renderChildProfile(studentUid, linkFallback) {
       if (!childProfileContent) return;
       childProfileContent.innerHTML = '<p>Loading child profile...</p>';
+
+      // Always show something from the accepted link first (never blank)
+      var fallback = {
+        name: (linkFallback && (linkFallback.studentName || linkFallback.name)) || 'Student',
+        studentId: (linkFallback && linkFallback.studentId) || '—',
+        class: (linkFallback && (linkFallback.studentClass || linkFallback.class)) || '—',
+        section: (linkFallback && linkFallback.section) || '—',
+        rollNumber: (linkFallback && linkFallback.rollNumber) || '—',
+        photoURL: (linkFallback && linkFallback.photoURL) || null
+      };
+      childProfileContent.innerHTML = buildChildProfileHtml(fallback);
+
       try {
         var snap = await getDoc(doc(db, 'users', studentUid));
-        if (!snap.exists()) {
-          childProfileContent.innerHTML = '<p>Child profile not found.</p>';
-          return;
+        if (snap.exists()) {
+          var s = snap.data();
+          childProfileContent.innerHTML = buildChildProfileHtml({
+            name: s.name || fallback.name,
+            studentId: s.studentId || fallback.studentId,
+            class: s.class || fallback.class,
+            section: s.section || fallback.section,
+            rollNumber: s.rollNumber || fallback.rollNumber,
+            photoURL: s.photoURL || fallback.photoURL
+          });
         }
-        var s = snap.data();
-        var photoHtml = s.photoURL
-          ? '<img src="' + s.photoURL + '" alt="Photo" style="width:80px;height:80px;border-radius:50%;object-fit:cover;border:3px solid var(--color-border);">'
-          : '<div style="width:80px;height:80px;border-radius:50%;background:var(--color-border);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:700;">' + (s.name || 'S').charAt(0).toUpperCase() + '</div>';
-
-        childProfileContent.innerHTML =
-          '<div style="display:flex; gap:18px; align-items:center; flex-wrap:wrap;">' +
-            photoHtml +
-            '<div>' +
-              '<h2 style="margin:0 0 6px;">' + escapeHtml(s.name || 'Student') + '</h2>' +
-              '<p style="margin:0 0 4px; color:var(--color-text-muted);">SIS ID: <strong>' + escapeHtml(s.studentId || '—') + '</strong></p>' +
-              '<p style="margin:0; font-size:14px;">' +
-                '<strong>Class:</strong> ' + escapeHtml(s.class || '—') +
-                ' &nbsp;|&nbsp; <strong>Section:</strong> ' + escapeHtml(s.section || '—') +
-                ' &nbsp;|&nbsp; <strong>Roll:</strong> ' + escapeHtml(s.rollNumber || '—') +
-              '</p>' +
-            '</div>' +
-          '</div>';
       } catch (err) {
-        childProfileContent.innerHTML = '<p style="color:var(--color-red);">Could not load profile.</p>';
+        // Permission denied on users/{uid} is common for parents until rules allow linked read.
+        // Fallback profile from link request stays visible.
+        console.warn('Child users doc not readable (using link data):', err && err.message);
       }
     }
 
     function activateChild(link) {
       linkedStudentUid = link.studentUid;
       setLinkedCardsVisible(true);
-      renderChildProfile(link.studentUid);
+      renderChildProfile(link.studentUid, link);
       watchLinkedResults(link.studentUid);
       watchLinkedAttendance(link.studentUid);
       watchLinkedHomework(link.studentClass);
